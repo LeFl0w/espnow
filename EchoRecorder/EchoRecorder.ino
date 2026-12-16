@@ -95,6 +95,7 @@ void setup() {
   peer.channel = WIFI_CH;
   if (esp_now_add_peer(&peer) != ESP_OK) fail("Add peer failed");
   Serial.println("Recorder ready");
+  rgbLedWrite(27, 0, 0, 40);   // onboard RGB LED (G27): deep blue = mic live
 }
 
 void loop() {

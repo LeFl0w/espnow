@@ -54,6 +54,7 @@ void setup() {
   cfg.fallback_board = m5::board_t::board_M5AtomEcho;
   M5.begin(cfg);
   Serial.begin(115200);
+  rgbLedWrite(27, 0, 0, 0);   // onboard RGB LED (G27) off
 
   packets = xQueueCreate(24, sizeof(Packet));
   if (!packets) fail("Out of memory");
