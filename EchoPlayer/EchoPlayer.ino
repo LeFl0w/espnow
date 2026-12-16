@@ -20,6 +20,7 @@ struct Packet {
 static constexpr size_t PREBUFFER = 2;    // about 30 ms of delay
 static constexpr uint8_t SPK_VOLUME = 120;  // 0-255
 static constexpr int VOICE_GAIN = 2;        // digital boost, 1 = none
+static constexpr float NOISE_GATE = 250;    // raise if hiss remains, lower if words get cut
 static QueueHandle_t packets = nullptr;
 static volatile uint32_t lastRx = 0;
 static int16_t out[3][PKT_SAMPLES];
@@ -45,6 +46,17 @@ int16_t fromMulaw(uint8_t u) {
   u = ~u;
   int v = (((u & 0x0F) << 3) + 132) << ((u >> 4) & 0x07);
   return (u & 0x80) ? (132 - v) : (v - 132);
+}
+
+// Background noise filter: high-pass (hum, rumble) + soft noise gate (hiss in pauses).
+float denoise(float x) {
+  static float lastX = 0, hp = 0, env = 0, gain = 0.1f;
+  hp = 0.943f * (hp + x - lastX);           // high-pass, about 150 Hz
+  lastX = x;
+  env = max(fabsf(hp), env * 0.999f);       // signal level, slow fall
+  float target = env > NOISE_GATE ? 1.0f : 0.1f;
+  gain += (target - gain) * (target > gain ? 0.02f : 0.001f);  // open fast, close slowly
+  return hp * gain;
 }
 
 void fail(const char *msg) {
@@ -102,6 +114,6 @@ void loop() {
     return;
   }
   int16_t *dst = out[n++ % 3];
-  for (size_t i = 0; i < p.count; ++i) dst[i] = constrain(fromMulaw(p.data[i]) * VOICE_GAIN, -32768, 32767);
+  for (size_t i = 0; i < p.count; ++i) dst[i] = constrain((int)(denoise(fromMulaw(p.data[i])) * VOICE_GAIN), -32768, 32767);
   M5.Speaker.playRaw(dst, p.count, RATE, false, 1, 0);
 }
