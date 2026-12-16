@@ -18,6 +18,8 @@ struct Packet {
 // --------------------------------------------
 
 static constexpr size_t PREBUFFER = 2;    // about 30 ms of delay
+static constexpr uint8_t SPK_VOLUME = 120;  // 0-255
+static constexpr int VOICE_GAIN = 2;        // digital boost, 1 = none
 static QueueHandle_t packets = nullptr;
 static volatile uint32_t lastRx = 0;
 static int16_t out[3][PKT_SAMPLES];
@@ -66,7 +68,7 @@ void setup() {
   spk.i2s_port = I2S_NUM_0;
   M5.Speaker.config(spk);
   M5.Speaker.begin();
-  M5.Speaker.setVolume(96);
+  M5.Speaker.setVolume(SPK_VOLUME);
 
   WiFi.mode(WIFI_STA);
   esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
@@ -100,6 +102,6 @@ void loop() {
     return;
   }
   int16_t *dst = out[n++ % 3];
-  for (size_t i = 0; i < p.count; ++i) dst[i] = fromMulaw(p.data[i]);
+  for (size_t i = 0; i < p.count; ++i) dst[i] = constrain(fromMulaw(p.data[i]) * VOICE_GAIN, -32768, 32767);
   M5.Speaker.playRaw(dst, p.count, RATE, false, 1, 0);
 }
